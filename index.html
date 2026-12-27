@@ -13,7 +13,7 @@
     <meta name="application-name" content="AI 提示詞引擎">
     <title>AI 提示詞引擎</title>
     <link rel="manifest" href="manifest.json">
-    <link rel="apple-touch-icon" href="icon-512.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231c1917'/%3E%3Cpath d='M32 10l4.5 15.5L52 32l-15.5 6.5L32 54l-4.5-15.5L12 32l15.5-6.5z' fill='%23f59e0b'/%3E%3C/svg%3E">
     <script>
         /* 於首次繪製前套用外觀，避免深色模式閃白 */
@@ -23,6 +23,8 @@
                 var m = s.theme || "auto";
                 var dark = m === "dark" || (m === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
                 document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+                var tc = document.querySelector('meta[name="theme-color"]');
+                if (tc) tc.setAttribute("content", dark ? "#100e0d" : "#fafaf9");
             } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
         })();
     </script>
@@ -982,6 +984,35 @@
         .toast-bar.is-visible { pointer-events: auto; }
         .toast-action { border: none; background: transparent; color: var(--toast-action); font-weight: 800; font-size: 12.5px; cursor: pointer; padding: 2px 0; }
 
+        /* 規範補強：匯入區、離線提示、導覽、觸控目標 */
+        .import-grid { grid-template-columns: repeat(2, 1fr); }
+        .btn-sm { padding: 4px 11px; font-size: 11px; min-height: 30px; }
+        .offline-bar { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 8px 16px; font-size: 12px; font-weight: 600; color: var(--amber-ink); background: var(--amber-50); border-bottom: 1px solid var(--amber-line); animation: swap .3s var(--ease); }
+        .offline-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber-600); flex: none; }
+        .onboard-steps { display: flex; flex-direction: column; gap: 12px; }
+        .onboard-step { display: flex; gap: 12px; align-items: flex-start; }
+        .onboard-step .n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--amber-50); border: 1px solid var(--amber-line); color: var(--amber-ink); font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+        .onboard-step div { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: var(--stone-600); line-height: 1.55; }
+        .onboard-step b { color: var(--stone-900); font-size: 13.5px; }
+        .switch::before { content: ""; position: absolute; inset: -9px -4px; }
+        @media (pointer: coarse), (max-width: 700px) {
+            .btn { min-height: 44px; }
+            .btn-sm { min-height: 44px; padding: 6px 14px; font-size: 12px; }
+            .btn-sm { min-width: 44px; }
+            .icon-btn { width: 44px; height: 44px; min-width: 44px; }
+            .header-actions .btn { min-width: 44px; }
+            .domain-tab { min-height: 44px; }
+            .chip { min-height: 44px; padding: 8px 15px; }
+            details.icon-style-section > summary { min-height: 44px; }
+            .field-input, .field-select { min-height: 44px; }
+            .seg button { min-height: 44px; }
+            .import-source-btn { min-height: 44px; }
+            #clearAttachmentBtn, #closeAuditBtn, .toast-action { min-height: 44px; padding: 0 10px; }
+            .switch { width: 52px; height: 32px; }
+            .switch::after { width: 26px; height: 26px; }
+            .switch[aria-checked="true"]::after { transform: translateX(20px); }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
         }
@@ -1035,6 +1066,12 @@
         </div>
     </header>
 
+    <!-- 離線提示條 -->
+    <div id="offlineBar" class="offline-bar hidden" role="status" aria-live="polite">
+        <span class="offline-dot" aria-hidden="true"></span>
+        <span>目前離線：已載入的功能照常運作，草稿與收藏都存在這台裝置上，不受影響。</span>
+    </div>
+
     <!-- 主工作台 -->
     <main class="main-container">
         <!-- 領域切換列 -->
@@ -1045,7 +1082,7 @@
             <section id="workspaceLeft" class="optical-card rise" style="--i:1">
                 <div class="drop-hint">
                     <span data-dyn-icon="download" aria-hidden="true"></span>
-                    <span>放開即可匯入圖片或草稿檔案</span>
+                    <span>放開即可匯入草稿檔（文字、程式碼）</span>
                 </div>
 
                 <div class="flex-between" style="flex-wrap:wrap;">
@@ -1075,7 +1112,7 @@
                 <div class="flex-row" style="flex-wrap:wrap;">
                     <button id="toggleImportBtn" type="button" class="btn" aria-expanded="false" aria-controls="unifiedImportDrawer">
                         <span data-dyn-icon="download" aria-hidden="true"></span>
-                        <span>匯入草稿 / 圖片 ▾</span>
+                        <span>匯入草稿檔 ▾</span>
                     </button>
                     <button id="voiceInputBtn" type="button" class="btn">
                         <span data-dyn-icon="mic" aria-hidden="true"></span>
@@ -1092,27 +1129,21 @@
                         </button>
                     </div>
                     <div class="import-grid">
-                        <button id="pickImageBtn" type="button" class="import-source-btn">
-                            <span data-dyn-icon="image" aria-hidden="true"></span>
-                            <span>相簿 / 拍照</span>
-                        </button>
                         <button id="pickFileBtn" type="button" class="import-source-btn">
                             <span data-dyn-icon="file" aria-hidden="true"></span>
                             <span>文件 / 程式碼</span>
                         </button>
                         <button id="saveCloudDraftBtn" type="button" class="import-source-btn">
-                            <span data-dyn-icon="cloud" aria-hidden="true"></span>
-                            <span>存入草稿庫</span>
+                            <span data-dyn-icon="download" aria-hidden="true"></span>
+                            <span>存入本機草稿</span>
                         </button>
                     </div>
-                    <input id="hiddenImageInput" type="file" accept="image/*" class="hidden">
                     <input id="hiddenDocInput" type="file" accept=".txt,.md,.json,.csv,.html,.css,.js,.ts,.jsx,.tsx,.py,.java,.cpp,.xml,.yaml,.yml,.sql,.sh,.log,.gs,.cs,.gd,.lua" class="hidden">
                     <div id="cloudDraftsContainer" style="display:flex;flex-direction:column;gap:6px;"></div>
                 </div>
 
                 <!-- 附件狀態 -->
                 <div id="attachmentBadge" class="attachment-pill hidden">
-                    <img id="attachmentThumb" class="hidden" alt="">
                     <span id="attachmentLabel" style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;">已附加檔案</span>
                     <button id="clearAttachmentBtn" type="button" style="border:none;background:transparent;color:var(--rose-600);font-weight:700;cursor:pointer;font-size:12px;flex:none;">移除 ✕</button>
                 </div>
@@ -1139,7 +1170,7 @@
                 <!-- 核心任務輸入 -->
                 <div>
                     <textarea id="taskInput" rows="4" class="task-textarea" aria-label="任務目標"
-                        placeholder="請輸入任務目標、修改需求，或點擊上方「匯入草稿 / 圖片」載入現有檔案…"></textarea>
+                        placeholder="請輸入任務目標、修改需求，或點擊上方「匯入草稿檔」載入現有文字或程式碼檔案…"></textarea>
                     <div class="field-foot">
                         <span id="taskCount">0 字</span>
                         <span><kbd>⌘</kbd> <kbd>Enter</kbd> 快速生成</span>
@@ -1150,7 +1181,7 @@
                 <div class="action-row">
                     <button id="aiAuditBtn" type="button" class="btn btn-amber-soft">
                         <span data-dyn-icon="brain" aria-hidden="true"></span>
-                        <span>AI 自動歸類查缺補漏</span>
+                        <span>結構檢查與自動補齊</span>
                     </button>
                     <button id="laserGenerateBtn" type="button" class="btn btn-primary-dark">
                         <span data-dyn-icon="zap" aria-hidden="true"></span>
@@ -1161,7 +1192,7 @@
                 <!-- AI 診斷結果 -->
                 <div id="auditResultBox" class="audit-panel hidden">
                     <div class="flex-between">
-                        <span style="font-size:12px;font-weight:700;color:var(--amber-ink);">🔍 AI 結構診斷與自動補齊項目</span>
+                        <span style="font-size:12px;font-weight:700;color:var(--amber-ink);">🔍 結構檢查結果與補齊項目</span>
                         <button id="closeAuditBtn" type="button" style="border:none;background:transparent;color:var(--amber-ink);font-size:11px;cursor:pointer;">收合</button>
                     </div>
                     <div id="auditItemsList" style="display:flex;flex-direction:column;gap:6px;"></div>
@@ -1288,7 +1319,7 @@
                 </select>
                 <div class="flex-between" style="gap:10px;">
                     <p id="styleAutoHint" class="field-hint">已依領域自動選用</p>
-                    <button id="styleAutoBtn" type="button" class="btn hidden" style="padding:3px 10px;font-size:11px;min-height:28px;flex:none;">恢復自動</button>
+                    <button id="styleAutoBtn" type="button" class="btn btn-sm hidden" style="flex:none;">恢復自動</button>
                 </div>
             </div>
 
@@ -1325,6 +1356,7 @@
                     <input id="deployRepoInput" type="text" class="field-input" placeholder="帳號/repo，例如 mathedu-prog/prompt-engine" autocomplete="off" autocapitalize="off" spellcheck="false">
                     <p class="field-hint">填入後，提示詞會帶入正式網址與推送目標；留白則以占位符呈現。</p>
                 </div>
+                <button id="replayOnboardBtn" type="button" class="btn">重看使用導覽</button>
             </div>
 
             <div class="drawer-section">
@@ -1359,6 +1391,21 @@
             </div>
             <a href="install.html" class="btn" style="width:100%;margin-bottom:8px;">📱 查看安裝教學與 QR Code</a>
             <button id="confirmPwaModalBtn" data-autofocus type="button" class="btn btn-primary-dark" style="width:100%;">我知道了</button>
+        </div>
+    </div>
+
+    <!-- 首次使用導覽 -->
+    <div id="onboardModal" role="dialog" aria-modal="true" aria-labelledby="onboardTitle" class="pwa-guide-modal hidden">
+        <div class="pwa-guide-card">
+            <h3 id="onboardTitle" style="margin:0 0 4px;font-size:17px;font-weight:800;color:var(--stone-900);">歡迎使用 AI 提示詞引擎</h3>
+            <p style="margin:0 0 14px;font-size:12.5px;color:var(--stone-600);line-height:1.6;">三個步驟，把想法變成結構完整的提示詞。</p>
+            <div class="onboard-steps">
+                <div class="onboard-step"><span class="n">1</span><div><b>挑選領域</b><span>上方分頁切換情境，會自動配對專家角色與輸出格式。</span></div></div>
+                <div class="onboard-step"><span class="n">2</span><div><b>寫下任務並設定細節</b><span>輸入目標、點選「細部設定」。不知從何下筆，按「填入範例」。</span></div></div>
+                <div class="onboard-step"><span class="n">3</span><div><b>生成、複製或收藏</b><span>按「啟動雷射掃描生成」，完成後一鍵複製，或收藏到提示詞庫。</span></div></div>
+            </div>
+            <button id="onboardStartBtn" data-autofocus type="button" class="btn btn-primary-dark" style="width:100%;margin-top:16px;">開始使用</button>
+            <p style="margin:10px 0 0;font-size:11px;color:var(--stone-500);text-align:center;">之後可在「專家參數」裡重看這份導覽。</p>
         </div>
     </div>
 
@@ -1709,7 +1756,6 @@
                     this.expandedVault = new Set();
                     this.isListeningVoice = false;
                     this.speechRecognition = null;
-                    this.uploadedImagePayload = null;
                     this.uploadedDraftAttachment = null;
                     this.deferredInstallPrompt = null;
                     this.lastScore = 0;
@@ -1732,6 +1778,8 @@
                     this.renderVaultList();
                     this.renderCloudDraftsList();
                     this.initPwa();
+                    this.initConnectivity();
+                    this.initOnboarding();
                     this.syncSettingsUi();
                     if (window.matchMedia && window.matchMedia("(max-width: 600px)").matches) this.dom.styleDetails.open = false;
                     if (navigator.share) this.dom.shareBtn.classList.remove("hidden");
@@ -1790,15 +1838,15 @@
                     const ids = [
                         "appHeader", "fsmStatusLabel", "themeToggleBtn", "themeIcon", "domainTabsBar", "workspaceLeft", "activeDomainTag", "domainTitleText",
                         "domainDescText", "domainCodeLabel", "domainGuardrailRule", "taskInput", "taskCount", "resultCode", "resultWrap", "outStats",
-                        "fillExampleBtn", "resetAllBtn", "toggleImportBtn", "unifiedImportDrawer", "closeImportBtn", "pickImageBtn", "pickFileBtn",
-                        "saveCloudDraftBtn", "hiddenImageInput", "hiddenDocInput", "cloudDraftsContainer", "attachmentBadge", "attachmentLabel",
-                        "attachmentThumb", "clearAttachmentBtn", "voiceInputBtn", "voiceBtnLabel", "iconStyleGrid", "selectedStyleBadge", "styleDetails",
+                        "fillExampleBtn", "resetAllBtn", "toggleImportBtn", "unifiedImportDrawer", "closeImportBtn", "pickFileBtn",
+                        "saveCloudDraftBtn", "hiddenDocInput", "cloudDraftsContainer", "attachmentBadge", "attachmentLabel",
+                        "clearAttachmentBtn", "voiceInputBtn", "voiceBtnLabel", "iconStyleGrid", "selectedStyleBadge", "styleDetails",
                         "facetsBox", "facetsTitle", "facetsBody", "aiAuditBtn", "laserGenerateBtn", "auditResultBox", "auditItemsList", "closeAuditBtn",
                         "opticalCopyBtn", "copyBtnIcon", "copyBtnLabel", "saveToVaultBtn", "downloadBtn", "shareBtn", "atomRoleVal", "atomTaskVal",
                         "atomStyleVal", "atomFormatVal", "atomGuardVal", "atomList", "scoreCard", "scoreRingBar", "scoreNum", "scoreTier", "scoreHint",
                         "toggleDrawerBtn", "expertDrawerOverlay", "closeMobileDrawerBtn", "customRoleInput", "outputStyleSelect", "extraConstraintsInput",
                         "styleAutoHint", "styleAutoBtn", "deployRepoInput", "themeSeg", "soundSwitch", "pwaModeSelect", "vaultItemsList", "vaultCountBadge", "installPwaBtn", "installPwaBtnText",
-                        "pwaInstallGuideModal", "closePwaModalBtn", "confirmPwaModalBtn", "globalToast", "toastMsg", "toastAction"
+                        "offlineBar", "onboardModal", "onboardStartBtn", "replayOnboardBtn", "pwaInstallGuideModal", "closePwaModalBtn", "confirmPwaModalBtn", "globalToast", "toastMsg", "toastAction"
                     ];
                     this.dom = {};
                     ids.forEach((id) => { this.dom[id] = $(id); });
@@ -2034,7 +2082,7 @@
                         { w: 50, v: Math.min(1, Array.from(task).length / 80), hint: "把任務寫得更具體：目標、對象、情境與期望成果。" },
                         { w: 10, v: this.dom.customRoleInput.value.trim() ? 1 : 0, hint: "在「專家參數」自訂角色，讓回答更貼近你要的專業。" },
                         { w: 15, v: this.dom.extraConstraintsInput.value.trim() ? 1 : 0, hint: "補上額外限制，例如字數、風格、平台或禁忌。" },
-                        { w: 10, v: (this.uploadedImagePayload || this.uploadedDraftAttachment) ? 1 : 0, hint: "匯入參考草稿或圖片，提供更多上下文。" }
+                        { w: 10, v: this.uploadedDraftAttachment ? 1 : 0, hint: "匯入參考草稿檔，提供更多上下文。" }
                     ];
                     if (defs.length) parts.push({ w: 15, v: picked / defs.length, hint: "在「細部設定」選好目標，生成結果會更精準。" });
                     const total = parts.reduce((a, p) => a + p.w, 0);
@@ -2103,13 +2151,13 @@
                         "# PWA 發佈與安裝規範 (PWA Delivery Spec)",
                         "- **獨立 APP 化**：必須內建完整 PWA（display: standalone），可安裝至 iOS、Android 與電腦桌面。head 需含 viewport-fit=cover、theme-color、apple-mobile-web-app-capable=\"yes\"、apple-mobile-web-app-status-bar-style、apple-mobile-web-app-title 與 apple-touch-icon。",
                         "- **離線可安裝**：",
-                        "  1. 提供 manifest.json（name、short_name、start_url 與 scope 使用相對路徑 \"./\"、display: standalone、background_color、theme_color，以及 192、512 與 maskable 512 三種 PNG 圖示）。",
+                        "  1. 提供 manifest.json（name、short_name、start_url 與 scope 使用相對路徑 \"./\"、display: standalone、background_color、theme_color，以及 icon-192、icon-512、maskable-512 與 apple-touch-icon.png（180）圖示）。",
                         "  2. 提供 sw.js：以 VERSION 常數命名快取並預先快取核心檔案；頁面導覽採「網路優先、離線退回快取」，靜態資源採「先回快取、背景更新」；activate 時清除舊版快取；僅在 https 或 localhost 註冊。",
                         "  3. 偵測到新版 Service Worker 時，畫面顯示「有新版本可用．立即更新」，點擊後以 postMessage(\"SKIP_WAITING\") 切換並自動重新載入。",
                         "- **安裝教學頁與 QR Code**：",
-                        `  1. 產生 install.html，內含指向正式網址 ${t.url} 的 QR Code（內嵌 SVG，不依賴外部服務），並附「複製連結」「直接開啟」「列印此頁」按鈕。`,
+                        `  1. 產生 install.html，內含指向 ${t.url}install.html 的 QR Code（內嵌 SVG，不依賴外部服務），並附「一鍵安裝」（支援 beforeinstallprompt，iOS 改顯示手動步驟）、「下載 QR Code」（qr-install.png）、「複製連結」「直接開啟」按鈕；install.html 本身也要註冊 Service Worker，並帶齊 manifest 與 apple-touch-icon。`,
                         "  2. 教學頁分 iPhone／iPad（Safari：分享 → 加入主畫面）、Android（Chrome：選單 → 安裝應用程式）、電腦（Chrome／Edge：網址列安裝圖示）三種步驟，支援深色模式與手機版面。",
-                        "  3. 同時輸出 qr-install.png，並在主程式的「安裝 APP」說明視窗加入連結至教學頁。QR Code 必須實際解碼驗證，確認內容與正式網址完全一致。",
+                        "  3. 同時輸出 qr-install.png，並在主程式的「安裝 APP」說明視窗加入連結至教學頁。QR Code 必須實際解碼驗證，確認內容為 install.html 的正式網址。",
                         "- **自動推送與部署（GitHub Pages）**：",
                         `  1. 檔案結構：index.html 置於根目錄，與 manifest.json、sw.js、圖示、install.html 同層；Pages 來源設為 main 分支的 /(root)。目標 repo：${t.repo}。`,
                         "  2. 若你具備 Git／GitHub 工具與推送權限，請直接 commit 並推送至上述 repo，等待 Pages 發布後回報線上網址與驗證結果；若無推送權限，改提供逐步操作指令，並明確指出需要使用者授權的地方。",
@@ -2126,9 +2174,6 @@
 
                 buildDraftAppendixBlock() {
                     const parts = [];
-                    if (this.uploadedImagePayload) {
-                        parts.push(`\n# 參考圖片視覺附錄\n- 已附加參考圖片：${this.uploadedImagePayload.name}（請分析圖片中的排版、配色與結構細節並融入執行結果）。`);
-                    }
                     if (this.uploadedDraftAttachment) {
                         const safeContent = this.uploadedDraftAttachment.content.slice(0, 15000);
                         parts.push(`\n# 附錄：原始草稿／程式碼參考檔案 (${this.uploadedDraftAttachment.name})\n\`\`\`\n${safeContent}\n\`\`\``);
@@ -2137,7 +2182,7 @@
                 }
 
                 hasInput() {
-                    return !!(this.dom.taskInput.value.trim() || this.uploadedDraftAttachment || this.uploadedImagePayload);
+                    return !!(this.dom.taskInput.value.trim() || this.uploadedDraftAttachment);
                 }
 
                 composePrompt(isAudited) {
@@ -2146,10 +2191,10 @@
                     const role = this.dom.customRoleInput.value.trim() || cfg.defaultRole;
                     const style = this.dom.outputStyleSelect.value;
                     const extra = this.dom.extraConstraintsInput.value.trim();
-                    const attName = this.uploadedDraftAttachment ? this.uploadedDraftAttachment.name : (this.uploadedImagePayload ? this.uploadedImagePayload.name : "");
+                    const attName = this.uploadedDraftAttachment ? this.uploadedDraftAttachment.name : "";
                     const cleanTask = rawTask || `請針對附錄檔案「${attName}」進行完整深度分析與優化升級。`;
                     const extraBlock = extra ? `\n5. 額外指定限制條件：${extra}` : "";
-                    const auditHeader = isAudited ? `\n- 結構完整性：已通過 AI 查缺補漏校準，請主動補齊所有邊界條件與執行細節。` : "";
+                    const auditHeader = isAudited ? `\n- 結構完整性：已通過結構檢查與補齊，請主動補齊所有邊界條件與執行細節。` : "";
                     const pwa = this.needsPwa(rawTask) ? this.buildDefaultPwaPromptBlock() : "";
                     return [
                         `# 角色設定 (Role)`,
@@ -2187,7 +2232,7 @@
 
                 requireInput() {
                     if (this.hasInput()) return true;
-                    this.showToast("請先輸入任務內容，或匯入草稿／圖片！");
+                    this.showToast("請先輸入任務內容，或匯入草稿檔！");
                     this.sound.play("warn");
                     this.haptic([10, 40, 10]);
                     this.restartAnim(this.dom.taskInput, "swap");
@@ -2383,46 +2428,40 @@
 
                 // ---------- 附件與匯入 ----------
                 refreshAttachmentBadge() {
-                    const names = [];
-                    if (this.uploadedImagePayload) names.push(`圖片：${this.uploadedImagePayload.name}`);
-                    if (this.uploadedDraftAttachment) names.push(`檔案：${this.uploadedDraftAttachment.name}（${this.uploadedDraftAttachment.content.length.toLocaleString()} 字）`);
-                    this.dom.attachmentBadge.classList.toggle("hidden", !names.length);
-                    this.dom.attachmentLabel.textContent = "已附加 · " + names.join("　");
-                    const img = this.dom.attachmentThumb;
-                    if (this.uploadedImagePayload && this.uploadedImagePayload.url) { img.src = this.uploadedImagePayload.url; img.classList.remove("hidden"); }
-                    else { img.removeAttribute("src"); img.classList.add("hidden"); }
+                    const att = this.uploadedDraftAttachment;
+                    this.dom.attachmentBadge.classList.toggle("hidden", !att);
+                    this.dom.attachmentLabel.textContent = att ? `已附加 · ${att.name}（${att.content.length.toLocaleString()} 字）` : "";
                     this.updateScore();
                 }
 
                 handleFile(file) {
                     if (!file) return;
-                    if (file.type && file.type.indexOf("image/") === 0) {
-                        if (this.uploadedImagePayload && this.uploadedImagePayload.url) URL.revokeObjectURL(this.uploadedImagePayload.url);
-                        this.uploadedImagePayload = { name: file.name, size: file.size, url: URL.createObjectURL(file) };
-                        this.refreshAttachmentBadge();
-                        this.closeImport();
-                        this.showToast(`已載入圖片「${file.name}」`);
-                        this.sound.play("success");
+                    const textExt = /\.(txt|md|json|csv|html?|css|jsx?|tsx?|py|java|cpp|c|h|xml|ya?ml|sql|sh|log|gs|cs|gd|lua|ini|toml)$/i;
+                    if ((file.type && file.type.indexOf("image/") === 0) || (!textExt.test(file.name) && file.type && !/^text\/|json|xml|javascript/.test(file.type))) {
+                        this.showToast("不支援這種檔案：請匯入文字、程式碼或 Markdown 檔，或直接把內容貼到輸入框。", { duration: 5200 });
+                        this.sound.play("warn");
                         return;
                     }
-                    if (file.size > 2 * 1024 * 1024) { this.showToast("檔案超過 2MB，請縮減後再試"); return; }
+                    if (file.size > 2 * 1024 * 1024) { this.showToast("檔案超過 2MB：請只保留需要的段落，或拆成多個檔案再匯入。", { duration: 5200 }); return; }
                     const reader = new FileReader();
                     reader.onload = (ev) => {
-                        this.uploadedDraftAttachment = { name: file.name, content: String(ev.target.result || "") };
+                        const text = String(ev.target.result || "");
+                        if (text.slice(0, 4000).indexOf("\u0000") !== -1) {
+                            this.showToast("這看起來不是文字檔（可能是 PDF 或 Word）。請另存為 .txt／.md，或把內容直接貼到輸入框。", { duration: 5600 });
+                            return;
+                        }
+                        this.uploadedDraftAttachment = { name: file.name, content: text };
                         this.refreshAttachmentBadge();
                         this.closeImport();
                         this.showToast(`已載入「${file.name}」，生成時將自動納入附錄`);
                         this.sound.play("success");
                     };
-                    reader.onerror = () => this.showToast("讀取檔案失敗，請確認為文字類檔案");
+                    reader.onerror = () => this.showToast("讀取檔案失敗：請確認檔案沒有被其他程式占用，或改用複製貼上。", { duration: 5200 });
                     reader.readAsText(file, "UTF-8");
                 }
 
                 clearAttachments() {
-                    if (this.uploadedImagePayload && this.uploadedImagePayload.url) URL.revokeObjectURL(this.uploadedImagePayload.url);
-                    this.uploadedImagePayload = null;
                     this.uploadedDraftAttachment = null;
-                    this.dom.hiddenImageInput.value = "";
                     this.dom.hiddenDocInput.value = "";
                     this.refreshAttachmentBadge();
                 }
@@ -2440,13 +2479,13 @@
                 // ---------- 草稿庫與收藏庫 ----------
                 renderCloudDraftsList() {
                     if (!this.cloudDrafts.length) { this.dom.cloudDraftsContainer.innerHTML = ""; return; }
-                    this.dom.cloudDraftsContainer.innerHTML = `<div style="font-size:11px;font-weight:700;color:var(--stone-500);margin-top:4px;">快速載入已存草稿</div>` +
+                    this.dom.cloudDraftsContainer.innerHTML = `<div style="font-size:11px;font-weight:700;color:var(--stone-500);margin-top:4px;">本機草稿（點「載入」放回輸入框）</div>` +
                         this.cloudDrafts.slice(0, 4).map((d) => `
                             <div class="draft-row">
                                 <span class="t">${this.escapeHtml(d.title)}</span>
                                 <span class="flex-row" style="flex:none;">
-                                    <button type="button" data-draft-act="load" data-id="${d.id}" class="btn" style="padding:3px 10px;font-size:11px;min-height:28px;">載入</button>
-                                    <button type="button" data-draft-act="del" data-id="${d.id}" class="btn" style="padding:3px 9px;font-size:11px;min-height:28px;color:var(--rose-600);" aria-label="刪除草稿">✕</button>
+                                    <button type="button" data-draft-act="load" data-id="${d.id}" class="btn btn-sm">載入</button>
+                                    <button type="button" data-draft-act="del" data-id="${d.id}" class="btn btn-sm" style="color:var(--rose-600);" aria-label="刪除草稿">✕</button>
                                 </span>
                             </div>`).join("");
                 }
@@ -2474,10 +2513,10 @@
                             <div class="vault-title">${this.escapeHtml(item.title)}</div>
                             ${open ? `<div class="vault-preview">${this.escapeHtml(item.prompt)}</div>` : ""}
                             <div class="flex-row" style="flex-wrap:wrap;">
-                                <button type="button" data-vault-act="copy" data-id="${item.id}" class="btn" style="padding:3px 10px;font-size:11px;min-height:28px;">複製</button>
-                                <button type="button" data-vault-act="load" data-id="${item.id}" class="btn" style="padding:3px 10px;font-size:11px;min-height:28px;">載入編輯</button>
-                                <button type="button" data-vault-act="view" data-id="${item.id}" class="btn" style="padding:3px 10px;font-size:11px;min-height:28px;">${open ? "收起" : "預覽"}</button>
-                                <button type="button" data-vault-act="del" data-id="${item.id}" class="btn" style="padding:3px 10px;font-size:11px;min-height:28px;color:var(--rose-600);">刪除</button>
+                                <button type="button" data-vault-act="copy" data-id="${item.id}" class="btn btn-sm">複製</button>
+                                <button type="button" data-vault-act="load" data-id="${item.id}" class="btn btn-sm">載入編輯</button>
+                                <button type="button" data-vault-act="view" data-id="${item.id}" class="btn btn-sm">${open ? "收起" : "預覽"}</button>
+                                <button type="button" data-vault-act="del" data-id="${item.id}" class="btn btn-sm" style="color:var(--rose-600);">刪除</button>
                             </div>
                         </div>`;
                     }).join("");
@@ -2547,7 +2586,7 @@
                 resetWorkspace() {
                     const snap = {
                         task: this.dom.taskInput.value, result: this.dom.resultCode.value, role: this.dom.customRoleInput.value,
-                        extra: this.dom.extraConstraintsInput.value, img: this.uploadedImagePayload, doc: this.uploadedDraftAttachment
+                        extra: this.dom.extraConstraintsInput.value, doc: this.uploadedDraftAttachment
                     };
                     const nothing = !snap.task && !snap.result && !snap.role && !snap.extra && !snap.img && !snap.doc;
                     this.streamToken++;
@@ -2556,9 +2595,7 @@
                     this.dom.resultCode.value = "";
                     this.dom.customRoleInput.value = "";
                     this.dom.extraConstraintsInput.value = "";
-                    this.uploadedImagePayload = null;
                     this.uploadedDraftAttachment = null;
-                    this.dom.hiddenImageInput.value = "";
                     this.dom.hiddenDocInput.value = "";
                     this.refreshAttachmentBadge();
                     this.dom.auditResultBox.classList.add("hidden");
@@ -2575,7 +2612,6 @@
                             this.dom.resultCode.value = snap.result;
                             this.dom.customRoleInput.value = snap.role;
                             this.dom.extraConstraintsInput.value = snap.extra;
-                            this.uploadedImagePayload = snap.img;
                             this.uploadedDraftAttachment = snap.doc;
                             this.refreshAttachmentBadge();
                             this.autosize(this.dom.taskInput);
@@ -2699,19 +2735,17 @@
                         if (d.unifiedImportDrawer.classList.contains("hidden")) this.openImport(); else this.closeImport();
                     });
                     d.closeImportBtn.addEventListener("click", () => this.closeImport());
-                    d.pickImageBtn.addEventListener("click", () => d.hiddenImageInput.click());
                     d.pickFileBtn.addEventListener("click", () => d.hiddenDocInput.click());
-                    d.hiddenImageInput.addEventListener("change", (e) => this.handleFile(e.target.files && e.target.files[0]));
                     d.hiddenDocInput.addEventListener("change", (e) => this.handleFile(e.target.files && e.target.files[0]));
                     d.clearAttachmentBtn.addEventListener("click", () => { this.clearAttachments(); this.showToast("已移除附加檔案"); });
                     d.saveCloudDraftBtn.addEventListener("click", () => {
                         const text = d.taskInput.value.trim();
-                        if (!text) { this.showToast("請先在輸入框寫下草稿內容再存入草稿庫！"); this.sound.play("warn"); return; }
+                        if (!text) { this.showToast("請先在輸入框寫下草稿內容再存入本機草稿！"); this.sound.play("warn"); return; }
                         const chars = Array.from(text);
                         this.cloudDrafts.unshift({ id: "draft_" + Date.now(), title: chars.slice(0, 22).join("") + (chars.length > 22 ? "…" : ""), content: text });
                         this.saveToStorage(STORE.drafts, this.cloudDrafts);
                         this.renderCloudDraftsList();
-                        this.showToast("☁️ 已存入本機草稿庫");
+                        this.showToast("已存入本機草稿（僅存在這台裝置的瀏覽器）");
                         this.sound.play("success");
                     });
                     d.cloudDraftsContainer.addEventListener("click", (e) => {
@@ -2777,6 +2811,12 @@
                     d.pwaInstallGuideModal.addEventListener("click", (e) => { if (e.target === d.pwaInstallGuideModal) this.closeLayer(d.pwaInstallGuideModal); });
 
                     d.voiceInputBtn.addEventListener("click", () => this.toggleVoiceInput());
+                    d.onboardStartBtn.addEventListener("click", () => this.closeLayer(d.onboardModal));
+                    d.onboardModal.addEventListener("click", (e) => { if (e.target === d.onboardModal) this.closeLayer(d.onboardModal); });
+                    d.replayOnboardBtn.addEventListener("click", () => {
+                        this.closeLayer(d.expertDrawerOverlay);
+                        setTimeout(() => this.openLayer(d.onboardModal), 260);
+                    });
 
                     // Toast 動作
                     d.toastAction.addEventListener("click", () => {
@@ -2825,7 +2865,15 @@
                             this.dom.voiceInputBtn.classList.remove("is-listening");
                         };
                         this.speechRecognition.onend = stop;
-                        this.speechRecognition.onerror = () => { stop(); this.showToast("無法使用麥克風，請確認瀏覽器權限"); };
+                        this.speechRecognition.onerror = (ev) => {
+                            stop();
+                            const code = ev && ev.error;
+                            const msg = code === "not-allowed" || code === "service-not-allowed"
+                                ? "麥克風權限被拒絕：請點網址列左側的設定圖示，允許麥克風後重試；也可改用鍵盤上的語音輸入。"
+                                : code === "no-speech" ? "沒有聽到聲音：請靠近麥克風，再按一次「語音口述」。"
+                                : "語音辨識暫時無法使用：請稍後重試，或直接打字輸入。";
+                            this.showToast(msg, { duration: 5600 });
+                        };
                     } catch (e) { /* 忽略 */ }
                 }
 
@@ -2838,6 +2886,26 @@
                         this.dom.voiceInputBtn.classList.add("is-listening");
                         this.speechRecognition.start();
                     } catch (e) { this.isListeningVoice = false; this.dom.voiceInputBtn.classList.remove("is-listening"); }
+                }
+
+                // ---------- 離線狀態 ----------
+                initConnectivity() {
+                    const sync = () => this.dom.offlineBar.classList.toggle("hidden", navigator.onLine !== false);
+                    window.addEventListener("offline", () => { sync(); this.setStatus("離線（本機運作）"); });
+                    window.addEventListener("online", () => { sync(); this.setStatus("就緒"); this.showToast("已恢復連線"); });
+                    sync();
+                }
+
+                // ---------- 首次使用導覽 ----------
+                initOnboarding() {
+                    let seen = false;
+                    try { seen = localStorage.getItem("prompt_studio_onboarded_v1") === "1"; } catch (e) { seen = true; }
+                    if (seen) return;
+                    setTimeout(() => {
+                        if (this.layerStack.length) return;
+                        try { localStorage.setItem("prompt_studio_onboarded_v1", "1"); } catch (e) { /* 忽略 */ }
+                        this.openLayer(this.dom.onboardModal);
+                    }, 1800);
                 }
 
                 // ---------- PWA ----------
@@ -2952,7 +3020,7 @@
                     this._toastHandler = opts.onAction || null;
                     d.globalToast.classList.add("is-visible");
                     clearTimeout(this._toastTimer);
-                    this._toastTimer = setTimeout(() => d.globalToast.classList.remove("is-visible"), opts.action ? 5500 : 2500);
+                    this._toastTimer = setTimeout(() => d.globalToast.classList.remove("is-visible"), opts.duration || (opts.action ? 5500 : 2500));
                 }
 
                 escapeHtml(str) {
